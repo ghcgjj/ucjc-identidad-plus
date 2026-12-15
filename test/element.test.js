@@ -8,7 +8,7 @@ describe('<ucjc-identidad>', () => {
   beforeEach(() => { store._borrarTodo(); document.body.innerHTML = ''; });
 
   it('exporta nombre y versión y registra el custom element', () => {
-    expect(meta).toEqual({ nombre: 'identidad', version: '0.5.0' });
+    expect(meta).toEqual({ nombre: 'identidad', version: '0.6.0' });
     expect(customElements.get('ucjc-identidad')).toBeTruthy();
   });
 

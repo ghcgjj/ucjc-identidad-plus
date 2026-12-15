@@ -6,7 +6,7 @@ import { textos, IDIOMAS } from './i18n.js';
 
 const EVENTO = 'ucjc:identidad:sesion-cambiada@1';
 
-/** Eventos de los contratos v0.2.16 (firmados el 09/12). */
+/** Eventos de los contratos v0.2.17 (@1 del 09/12 y @2 del 14/12). */
 export const EVT = {
   sesion: EVENTO,
   preferencias: 'ucjc:identidad:preferencias-cambiadas@1', // lo manda Identidad
@@ -14,7 +14,10 @@ export const EVT = {
   checkout: 'ucjc:compra:checkout-iniciado@1',
   lista: 'ucjc:datos:lista-pedidos-cambiada@1',
   carrito: 'ucjc:compra:carrito-cambiado@1',
+  lista2: 'ucjc:datos:lista-pedidos-cambiada@2',
+  carrito2: 'ucjc:compra:carrito-cambiado@2',
 };
+const MONEDAS = ['EUR', 'USD', 'GBP'];
 
 const K_PREF = 'ucjc-identidad:preferencias';
 const K_VISTO = 'ucjc-identidad:ultimo-visto';
@@ -66,7 +69,10 @@ export class UcjcIdentidad extends HTMLElement {
     this.demoGoogle = false;
     this.usuario = null;
     this.prefs = preferenciasGuardadas();
-    this._carrito = null;   // carrito-cambiado@1
+    this._carrito = null;   // carrito-cambiado { totalLineas, total, moneda } (total y moneda solo en el @2)
+    this._carritoV2 = false; // ya ha llegado un @2: el @1 gemelo sobra
+    this._listaV2 = false;
+    this._revisiones = new Map(); // lista-pedidos-cambiada@2: última revision vista por usuarioId (null aparte)
     this._checkout = null;  // checkout-iniciado@1
     this._lista = null;     // lista-pedidos-cambiada@1
     this._alStorage = this._alStorage.bind(this);
@@ -91,6 +97,8 @@ export class UcjcIdentidad extends HTMLElement {
       escuchar(EVT.checkout, (e) => this._recibirCheckout(e.detail)),
       escuchar(EVT.lista, (e) => this._recibirLista(e.detail)),
       escuchar(EVT.carrito, (e) => this._recibirCarrito(e.detail)),
+      escuchar(EVT.lista2, (e) => this._recibirLista2(e.detail)),
+      escuchar(EVT.carrito2, (e) => this._recibirCarrito2(e.detail)),
     ];
     this.usuario = store.sesionActual();
     this.vista = this.usuario ? 'perfil' : 'login';
@@ -201,15 +209,44 @@ export class UcjcIdentidad extends HTMLElement {
 
   /** lista-pedidos-cambiada@1: «3 pedidos» junto al nombre del usuario. */
   _recibirLista(d = {}) {
-    this._lista = d.usuarioId ? { usuarioId: String(d.usuarioId), totalPedidos: Number(d.totalPedidos) || 0, ultimoPedidoId: d.ultimoPedidoId || null } : null;
+    if (this._listaV2) return;
+    this._ponerLista(d);
     if (this._lista) this._checkout = null; // el pedido ya llegó a «Mis pedidos»
     this.render();
   }
 
+  /** lista-pedidos-cambiada@2: igual, pero ignora los ecos viejos (revision) y solo un pedido nuevo cierra el pago (causa). */
+  _recibirLista2(d = {}) {
+    const clave = d.usuarioId ?? null;
+    if (!Number.isInteger(d.revision) || d.revision < 1) return;
+    if (d.revision <= (this._revisiones.get(clave) ?? 0)) return;
+    this._revisiones.set(clave, d.revision);
+    this._listaV2 = true;
+    this._ponerLista(d);
+    if (d.causa === 'pedido') this._checkout = null;
+    this.render();
+  }
+
+  _ponerLista(d) {
+    this._lista = d.usuarioId ? { usuarioId: String(d.usuarioId), totalPedidos: Number(d.totalPedidos) || 0, ultimoPedidoId: d.ultimoPedidoId || null } : null;
+  }
+
   /** carrito-cambiado@1: sin sesión y con productos, avisa de que hay que iniciar sesión para comprar. */
   _recibirCarrito(d = {}) {
+    if (this._carritoV2) return;
+    this._ponerCarrito(d);
+  }
+
+  /** carrito-cambiado@2: igual, y todos los precios están en `moneda`: el aviso dice también el total. */
+  _recibirCarrito2(d = {}) {
+    if (!MONEDAS.includes(d.moneda) || !Array.isArray(d.lineas)) return; // no cumple el contrato
+    this._carritoV2 = true;
+    this._ponerCarrito(d, { moneda: d.moneda, total: d.lineas.reduce((s, l) => s + (Number(l.precio) || 0) * (Number(l.cantidad) || 0), 0) });
+  }
+
+  _ponerCarrito(d, importe = {}) {
     const n = Number(d.totalLineas) || 0;
-    this._carrito = n > 0 ? { totalLineas: n } : null;
+    this._carrito = n > 0 ? { totalLineas: n, ...importe } : null;
     if (!n) this._checkout = null;
     this.render();
   }
@@ -292,9 +329,10 @@ export class UcjcIdentidad extends HTMLElement {
         : `<div class="aviso-ucjc pago fuerte" role="alert" data-aviso="checkout"><span class="pulso" aria-hidden="true"></span>${esc(t.pagoSinSesion(this._checkout.totalLineas, imp))}</div>`;
     }
     if (this._carrito) {
+      const total = this._carrito.moneda ? dinero(this._carrito.total, this._carrito.moneda, idioma) : '';
       return this.usuario
-        ? `<div class="aviso-ucjc" role="status" data-aviso="carrito">${ICONO_CARRITO}${esc(t.carritoConSesion(this._carrito.totalLineas))}</div>`
-        : `<div class="aviso-ucjc fuerte" role="status" data-aviso="carrito">${ICONO_CARRITO}${esc(t.carritoSinSesion(this._carrito.totalLineas))}</div>`;
+        ? `<div class="aviso-ucjc" role="status" data-aviso="carrito">${ICONO_CARRITO}${esc(t.carritoConSesion(this._carrito.totalLineas, total))}</div>`
+        : `<div class="aviso-ucjc fuerte" role="status" data-aviso="carrito">${ICONO_CARRITO}${esc(t.carritoSinSesion(this._carrito.totalLineas, total))}</div>`;
     }
     return '';
   }

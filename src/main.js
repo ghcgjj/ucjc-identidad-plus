@@ -4,4 +4,4 @@ if (!customElements.get('ucjc-identidad')) {
   customElements.define('ucjc-identidad', UcjcIdentidad);
 }
 
-export default { nombre: 'identidad', version: '0.5.0' };
+export default { nombre: 'identidad', version: '0.6.0' };

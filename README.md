@@ -2,13 +2,15 @@
 
 Propuesta de pieza **Identidad** para la tienda de micro-frontends: acceso con Google o con correo, foto de perfil, aviso de **último método usado**, seguridad y registro de actividad.
 
-**Responsable:** Juan Pedro Faba Prados · **Custom element:** `<ucjc-identidad>` · **Versión:** 0.5.0
+**Responsable:** Juan Pedro Faba Prados · **Custom element:** `<ucjc-identidad>` · **Versión:** 0.6.0
 
-## Versión actual: v0.5.0
+> Copia del repositorio original de Juan Pedro Faba Prados (https://github.com/Juampee/ucjc-identidad-plus), con su historial. Las versiones nuevas del Grupo 5 se publican aquí.
 
-`remote.js`: https://juampee.github.io/ucjc-identidad-plus/v0.5.0/remote.js
+## Versión actual: v0.6.0
 
-Shell `v0.3.16` · contratos `v0.2.16` · 26 tests (`npm test`).
+`remote.js`: https://ghcgjj.github.io/ucjc-identidad-plus/v0.6.0/remote.js
+
+Shell `v0.3.19` · contratos `v0.2.17` · 34 tests (`npm test`).
 
 ### Qué manda
 
@@ -27,6 +29,8 @@ Las dos se vuelven a mandar cuando se monta una pieza que carga después (Descub
 | `ucjc:compra:checkout-iniciado@1` | Sin sesión, **abre el inicio de sesión en ese momento**, pone el foco en el correo y explica «Vas a pagar 2 productos (39,98 €). Inicia sesión para continuar». Con sesión, «Pago en curso». |
 | `ucjc:datos:lista-pedidos-cambiada@1` | **«3 pedidos»** junto al nombre del usuario (el último pedido en el `title`). Desaparece con la lista vacía o si es de otro usuario. |
 | `ucjc:compra:carrito-cambiado@1` | Sin sesión y con productos: «Tienes 2 productos en el carrito: inicia sesión para comprar». Con sesión: «2 productos en tu carrito». |
+| `ucjc:compra:carrito-cambiado@2` | El mismo aviso con el total en la moneda del carrito. Si llegan `@1` y `@2`, cuenta el `@2`. |
+| `ucjc:datos:lista-pedidos-cambiada@2` | El mismo contador; ignora las `revision` ya vistas y solo la causa `pedido` cierra el aviso de pago. |
 
 La propia pieza también se traduce (español e inglés) y se compacta con sus preferencias. Todo se emite con `ucjcCampus.emitir` y se escucha con `ucjcCampus.escuchar` (se ve en la consola como `[evento ucjc]`); `disconnectedCallback` quita todos los oyentes.
 
@@ -67,7 +71,7 @@ Sin sesión: `{ "autenticado": false, "usuario": null, "momento": "…" }`. Se e
 <script type="module" src="https://<usuario>.github.io/<repo>/vX.Y.Z/remote.js"></script>
 ```
 
-El módulo exporta `{ nombre: 'identidad', version: '0.5.0' }`.
+El módulo exporta `{ nombre: 'identidad', version: '0.6.0' }`.
 
 ### v0.4.0: diseño nuevo con los tokens del campus
 
